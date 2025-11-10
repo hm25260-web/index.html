@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>BT옥수수 내성 진화 시뮬레이션</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    font-family: 'Pretendard', sans-serif;
+    background-color: #f8f6f0;
+    text-align: center;
+    margin: 20px;
+  }
+  h1 { color: #3b3b3b; }
+  #field {
+    width: 500px;
+    height: 300px;
+    background-color: #d6b48d;
+    border: 4px solid #8b5a2b;
+    margin: 20px auto;
+    font-size: 22px;
+    line-height: 20px;
+    overflow: hidden;
+    position: relative;
+  }
+  .emoji {
+    position: absolute;
+  }
+  #alert {
+    font-size: 20px;
+    font-weight: bold;
+    color: red;
+    margin: 10px;
+    display: none;
+  }
+  canvas {
+    margin-top: 30px;
+  }
+  #info {
+    margin-top: 10px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<h1>🌽 BT옥수수 내성 진화 시뮬레이션</h1>
+<p>BT옥수수 재배 비율: <span id="btLabel">0.3</span></p>
+<input type="range" id="btFraction" min="0.1" max="0.9" step="0.1" value="0.3">
+
+<div id="alert">🚨 내성 해충 유전자가 50%를 초과했습니다! 🚨</div>
+<div id="field"></div>
+<div id="info">현재 세대: 0세대 | 내성 비율: 10%</div>
+<button onclick="startSimulation()">▶ 시뮬레이션 시작</button>
+
+<canvas id="chart" width="600" height="300"></canvas>
+
+<script>
+const ctx = document.getElementById('chart').getContext('2d');
+let chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: '내성 해충 비율',
+      data: [],
+      borderColor: 'red',
+      fill: false,
+      tension: 0.3
+    }]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      y: {
+        min: 0,
+        max: 1,
+        ticks: {
+          callback: v => (v * 100).toFixed(0) + "%"
+        }
+      },
+      x: {
+        title: { display: true, text: "세대 (generation)" }
+      }
+    }
+  }
+});
+
+const field = document.getElementById('field');
+const alertBox = document.getElementById('alert');
+const btSlider = document.getElementById('btFraction');
+const btLabel = document.getElementById('btLabel');
+const infoBox = document.getElementById('info');
+
+btSlider.oninput = () => {
+  btLabel.innerText = btSlider.value;
+};
+
+// 초기 조건 (통제 변인)
+let resistant = 0.1;     // 초기 내성 비율 (10%)
+let generation = 0;       // 세대 수 (0~100)
+let totalGenerations = 100; 
+let alertShown = false;
+
+function drawField(resistantRatio) {
+  field.innerHTML = '';
+  const total = 120; // 표시할 개체 수
+  const resistantCount = Math.floor(resistantRatio * total);
+  for (let i = 0; i < total; i++) {
+    const span = document.createElement('span');
+    span.className = 'emoji';
+    span.style.left = Math.random() * 480 + 'px';
+    span.style.top = Math.random() * 280 + 'px';
+    // 🧬 = 내성 해충, 🟢 = 비내성 해충
+    span.textContent = i < resistantCount ? '🧬' : '🟢';
+    field.appendChild(span);
+  }
+}
+
+function startSimulation() {
+  const btFrac = parseFloat(btSlider.value);
+  generation = 0;
+  resistant = 0.1;
+  alertShown = false;
+  alertBox.style.display = 'none';
+  infoBox.innerText = `현재 세대: 0세대 | 내성 비율: 10%`;
+  
+  chart.data.labels = [];
+  chart.data.datasets[0].data = [];
+  chart.update();
+  drawField(resistant);
+
+  let interval = setInterval(() => {
+    generation++;
+    // 내성 유전자 진화 모델 (단순 적응: ΔR = 0.02 * BT비율 * (1 - R))
+    resistant += 0.02 * btFrac * (1 - resistant);
+    if (resistant > 1) resistant = 1;
+    
+    drawField(resistant);
+    chart.data.labels.push(generation);
+    chart.data.datasets[0].data.push(resistant);
+    chart.update();
+    
+    infoBox.innerText = `현재 세대: ${generation}세대 | 내성 비율: ${(resistant*100).toFixed(1)}%`;
+    
+    if (resistant >= 0.5 && !alertShown) {
+      alertShown = true;
+      alertBox.style.display = 'block';
+      alertBox.innerText = `🚨 ${generation}세대에서 내성 해충 비율이 50%를 초과했습니다! 🚨`;
+    }
+    
+    if (generation >= totalGenerations || resistant >= 0.95) {
+      clearInterval(interval);
+    }
+  }, 300);
+}
+
+drawField(resistant);
+</script>
+
+</body>
+</html>
